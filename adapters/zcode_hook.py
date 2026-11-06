@@ -10,7 +10,15 @@ For every tool call ZCode is about to make, this process:
    coding-agent profile (src/jacquard/coding_agent.py),
 3. submits it to the kernel in-process against the log at
    $JACQUARD_LOG (default: <workspace>/.jacquard/kernel.jsonl),
-4. prints the verdict in ZCode's hook output schema:
+4. installs the charter-scope standing rule
+   (src/jacquard/charter_scope.py) on top of the learner's
+   rule hook: an operator ruling (Casey, 2026-11-05) under
+   which the lane seat's actions whose referenced paths all
+   canonicalise inside the lane's own workdir are auto-allowed
+   instead of queued, when the lane's .jacquard directory
+   carries an enabling standing-rules.json. Everything else
+   is decided exactly as before.
+5. prints the verdict in ZCode's hook output schema:
    kernel allow -> allow; kernel deny -> deny with the policy
    reason; kernel QUEUED -> deny whose reason names the queue
    proposal id and its binding hash and tells the agent the
@@ -54,6 +62,8 @@ from jacquard.canonical import hash_of  # noqa: E402
 from jacquard.coding_agent import (  # noqa: E402
     binding_hash, find_unconsumed_release, install_coding_agent,
     mark_consumed, prepare_requests, profile_installed, proposals_for)
+from jacquard.charter_scope import \
+    install_charter_scope  # noqa: E402
 from jacquard.learner import Learner  # noqa: E402
 
 DEFAULT_PRODUCER = "zcode-agent"
@@ -155,6 +165,7 @@ def decide(event, log_path, producer=DEFAULT_PRODUCER):
         if not profile_installed(seq):
             install_coding_agent(seq)
         Learner().install(seq)
+        install_charter_scope(seq, log_path)
 
         requests = prepare_requests(seq, producer, tool_class, payload)
 
