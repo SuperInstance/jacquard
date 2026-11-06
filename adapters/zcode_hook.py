@@ -16,8 +16,15 @@ For every tool call ZCode is about to make, this process:
    which the lane seat's actions whose referenced paths all
    canonicalise inside the lane's own workdir are auto-allowed
    instead of queued, when the lane's .jacquard directory
-   carries an enabling standing-rules.json. Everything else
-   is decided exactly as before.
+   carries an enabling standing-rules.json. A sibling
+   standing rule (src/jacquard/charter_survey.py, a second
+   ruling of the same date) is installed on top of that one:
+   a chartered lane's cross-box read-only surveys -- ssh
+   invocations whose remote command parses completely into
+   a closed read-only vocabulary and touches only the remote
+   trees the lane's standing-rules.json names for that host
+   -- are likewise auto-allowed. Everything else is decided
+   exactly as before.
 5. prints the verdict in ZCode's hook output schema:
    kernel allow -> allow; kernel deny -> deny with the policy
    reason; kernel QUEUED -> deny whose reason names the queue
@@ -64,6 +71,8 @@ from jacquard.coding_agent import (  # noqa: E402
     mark_consumed, prepare_requests, profile_installed, proposals_for)
 from jacquard.charter_scope import \
     install_charter_scope  # noqa: E402
+from jacquard.charter_survey import \
+    install_charter_survey  # noqa: E402
 from jacquard.learner import Learner  # noqa: E402
 
 DEFAULT_PRODUCER = "zcode-agent"
@@ -166,6 +175,7 @@ def decide(event, log_path, producer=DEFAULT_PRODUCER):
             install_coding_agent(seq)
         Learner().install(seq)
         install_charter_scope(seq, log_path)
+        install_charter_survey(seq, log_path)
 
         requests = prepare_requests(seq, producer, tool_class, payload)
 
