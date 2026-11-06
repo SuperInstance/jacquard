@@ -3762,3 +3762,122 @@ And the ProArt queue's six remaining items are all
 ruling's scope by its own words — and were left queued for
 operator decision, unread by no one: each payload was read in
 full before that call was made.
+
+## 2026-11-05 — charter-survey standing rule (operator ruling)
+
+**The ruling, verbatim** (Casey, owner, 2026-11-05): "Standing
+allowance: chartered lanes' cross-box read-only surveys
+auto-allow." The charter-scope entry above deliberately left
+the ProArt queue's six remaining items operator-held: all six
+were `ssh thor-lan` surveys of ~/dory-lab on the Thor — other
+boxes' state, outside that ruling's scope by its own words.
+This second ruling, given the same evening, extends the scope
+to exactly those surveys, and this change compiles the
+extension the same way: an owner-issued rule in the decider
+hook, not a learned rule (a learned rule's signature for a
+shell action cannot express a remote path tree either).
+
+**Mechanism**: new module src/jacquard/charter_survey.py,
+installed by adapters/zcode_hook.py on top of charter_scope's
+decider (which remains the fallback, over the learner's). It
+fires only for a queue outcome, only for producer zcode-agent
+and class agent-shell, and only when the lane's
+.jacquard/standing-rules.json carries a sibling stanza for
+charter-survey-2026-11-05, enabled, naming a workdir whose
+canonical path equals the canonical parent of the .jacquard
+directory (the same binding as the first rule — a copied or
+stale file cannot widen scope) and naming the remote path
+trees, per host alias, that the lane's charter covers. The
+ProArt (taps) lane names thor-lan and thor, each with the one
+chartered tree in both its spellings: ~/dory-lab and
+/home/caseydigennaro/dory-lab (the test is lexical and cannot
+know the remote home's expansion, so both forms are chartered
+explicitly). The Orin lane's stanza names no trees: the rule
+is installed there and zero-width — a different lane gets its
+own trees, not these.
+
+**The scope test.** The local command may consist solely of
+sleep prefixes, echo of literals, and ssh invocations
+(optionally discarding output to /dev/null), sequenced with ;
+or &&; local pipelines are not covered. Splitting is
+quote-aware — the surveys carry their remote command as one
+quoted string full of operators, and an operator inside
+quotes is text. An ssh invocation's options are modelled
+(benign -o keys only; -F/-i values must canonicalise inside
+the local workdir; forwarding and jump options fail the test)
+and its host must be a chartered alias. The remote command
+must then parse COMPLETELY into a closed read-only survey
+vocabulary: cat, head, tail (follow modes excluded — a follow
+never terminates as a survey), ls, grep/egrep/fgrep, wc,
+stat, find (print-only predicates only), du, df, ps, pgrep,
+nvidia-smi (no -f, no loop), systemctl (read-only verbs only:
+status, is-active, is-enabled, show), sha256sum, file, echo,
+sleep, and cd. Every remote path referenced must resolve
+lexically — against the remote home and the working directory
+threaded across sequenced units (a cd inside a pipeline does
+not propagate, matching subshell semantics) — inside one of
+the host's chartered trees. Anything else leaves the queue
+standing: remote writes and mutations (redirects to files,
+tee, rm/mv/cp, mkdir, touch, sed -i, chmod/chown), kill,
+mutating systemctl verbs, sudo anywhere, git in any form
+(the vocabulary does not include it, even read-only verbs),
+package installs, interpreters and any other program
+execution (python3 -c, `thor-admit --help`, `which`), nested
+shells whose script cannot be fully parsed into the
+vocabulary, expansions ($, backticks), and any flag the
+module does not model. Unparseable is queued, never guessed.
+Like its sibling, the rule only lifts a queue outcome, never
+overrides a suspension or a deny, and its decisions record
+decided_by charter-survey-2026-11-05 with policy_outcome
+queued preserved.
+
+**Tests**: tests/test_charter_survey.py (8 tests: in-scope
+surveys incl. the real queue's compound shapes, sleep-prefix
+and /dev/null forms, cd-threaded pipelines; remote-write,
+out-of-tree, and out-of-vocabulary controls; inertness
+without a valid sibling stanza). Suite on the Orin checkout:
+349 passed, 10 skipped, 1 failed — the failure is the
+pre-existing tegra/bwrap executor test this log already
+records (baseline before this change: 341 passed). ProArt
+checkout: 63 passed across the affected subsets (both
+charter files, learner, coding agent, policy,
+operator-learner, zcode adapter/hook). The three changed
+files are byte-identical across the two checkouts
+(md5-verified).
+
+**Verified live through the installed adapter.** ProArt
+lane: a fresh in-scope survey (`ssh thor-lan 'ls -la
+~/dory-lab/runs/ && cat ~/dory-lab/run_matrix.sh'`) was
+allowed, decision seq 221, decided_by
+charter-survey-2026-11-05 with policy_outcome queued
+preserved; a remote-write control (`cp` between two paths
+inside ~/dory-lab) queued with the plain policy reason
+(decision seq 231, no decided_by) and was then denied by
+hash-bound operator decision, leaving the queue as found.
+Orin lane: the same survey command queued (decision seq
+274) — the rule is zero-width there by charter — and was
+denied by operator decision, leaving that queue empty; a
+fresh in-workdir read was allowed by the sibling rule
+(decision seq 280, decided_by charter-scope-2026-11-05),
+proving the stacked deciders compose.
+
+**The bridge.** The six held ProArt items were re-verified
+against the shipped vocabulary by running the rule itself
+over their recorded payloads. Four match and were approved
+by hash-bound operator decision under this ruling (an item
+already in the queue is not retroactively lifted — the
+adapter reports the queue first — so the release is an
+operator approval citing the ruling, and each authorises the
+seat's one retry): ce58ddf6 (the compound ls/echo/cat/head
+survey of the lab), 595984ec and dcc6594a (sleep-prefixed
+RESULTS.md reads discarding output), e0048652 (the plain
+sleep-prefixed RESULTS.md read). Two do NOT match the ruled
+vocabulary and remain queued for operator decision:
+a393995a and e0d97088, whose remote commands — beyond long
+in-vocabulary stretches — run `which thor-admit`, execute
+`thor-admit --help`, and issue read-only git queries
+(rev-parse / status / branch) after a cd into the tree.
+Which, arbitrary program execution, and git are outside the
+vocabulary Casey ruled; covering them is a further ruling,
+not an implementer's widening. Both payloads had been read
+in full twice before this call was made.
