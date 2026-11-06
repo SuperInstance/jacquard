@@ -3696,3 +3696,69 @@ exist yet — which is the truth the inventory bought, and
 worth more than a demonstration would have been.
 
 **Verification addendum (2026-11-03, post-tag).** v1.1.0 verified from the tag: fresh clone of the tag on the Oracle, suite re-run — 332 passed, 7 skipped — and the slice-27 shadow artifact reproduced from the tag clone (bench-7 at 3333 bp, held, wasted-work true positive). The live gpu log was not touched by this phase (no window ran); it stands at 197 entries as at Phase 9 close.
+
+---
+
+## 2026-11-05 — charter-scope standing rule (operator ruling)
+
+Casey ruled, 2026-11-05: "charter-scoped seat actions inside
+the seat's own workdir are AUTO-ALLOWED; anything reaching
+outside the workdir (other paths, pushes, other boxes' state,
+irreversible effects) still queues for operator decision
+exactly as before." Both ZCode lanes (Orin lane-wsp-team, the
+WSP architect seat; ProArt lane-wsp-team, the Dory taps seat)
+had stalled for hours that day because every protected action
+batched into the decision queue with nobody consuming the
+batch; a forensics pass approved the held items by hand and
+both seats flowed again. This change compiles the in-workdir
+half of that approval history into a governed standing rule —
+the SPEC section 12 lifecycle's intent, carried by an
+owner-issued rule because the learner cannot express it: a
+learned rule's shape is (producer, class, effects, signature)
+and a write's signature is only its file extension, so no
+mined shape can say "the target path lies inside this
+workdir".
+
+Mechanism: new module src/jacquard/charter_scope.py, a rule
+decider installed by adapters/zcode_hook.py on top of the
+learner's hook. It fires only for a queue outcome, only for
+producer zcode-agent and classes agent-write / agent-shell,
+and only when the lane's .jacquard/standing-rules.json (which
+carries the ruling verbatim) is enabled and names a workdir
+whose canonical path equals the canonical parent of the
+.jacquard directory the kernel log lives in. The scope test
+canonicalises every referenced path (symlinks and .. resolved)
+and requires write targets strictly inside the workdir; shell
+commands are analysed segment by segment with the working
+directory threaded through `cd`s, and anything unverifiable —
+expansions, indirection, transport/push/network programs,
+code-as-argument interpreters — leaves the queue outcome
+standing, as does any send (agent-network is not covered: a
+send's target is never a workdir path). The rule never
+overrides a suspension or a deny and never manufactures a
+queue. Decisions are recorded as decided_by
+charter-scope-2026-11-05 with policy_outcome queued preserved,
+the same audit shape as a learned rule's. Tests:
+tests/test_charter_scope.py (5 tests). Suite on the Orin
+checkout: 341 passed, 10 skipped, 1 failed — the failure is
+the pre-existing tegra/bwrap executor test this log already
+records; the ProArt checkout's adapter/profile/learner subset
+is 55 passed.
+
+Verified live on both lanes through the installed adapter:
+an in-workdir Write and an in-workdir shell read auto-allowed
+(decisions: Orin seq 239/246, ProArt seq 179/186, decided_by
+the rule); a Write to /tmp and a shell read of /etc/hostname
+queued with the plain policy reason and were then denied by
+hash-bound operator decision to leave both queues as found.
+Two scope boundaries recorded deliberately: an item already
+sitting in the queue is not retroactively lifted (the adapter
+reports the queue first), so the two in-scope items that had
+queued before the rule went live were bridge-approved by hand
+after full payload reads (Orin: the `wc -w` of the landed
+take; ProArt: the dory-taps.cpp write into scratch-taps/).
+And the ProArt queue's six remaining items are all
+`ssh thor-lan` surveys — other boxes' state, outside the
+ruling's scope by its own words — and were left queued for
+operator decision, unread by no one: each payload was read in
+full before that call was made.
