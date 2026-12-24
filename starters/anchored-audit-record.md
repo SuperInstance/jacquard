@@ -23,9 +23,12 @@ is no other state.
 ## 2. Anchor the chain head
 
 ```
-python3 tools/jqanchor.py anchor --log <log> --anchor <anchor-dir>
+pip install cryptography
+python3 tools/jqanchor.py keygen     # once; prompts for a passphrase
+python3 tools/jqanchor.py anchor <log> --label first --checkpoints <anchor-dir>
 #    signs (log length, head hash, spec version) with the
 #    anchor key and appends the checkpoint to the anchor store
+python3 tools/jqanchor.py pubkey     # give this to whoever verifies
 ```
 
 Publish the anchor store **outside** the kernel's store —
@@ -36,7 +39,7 @@ never edits. The fleet's witness repo is the pattern.
 ## 3. Verify as a stranger would
 
 ```
-python3 tools/jqanchor.py verify --log <log> --anchor <anchor-dir>
+python3 tools/jqanchor.py verify <log> --checkpoints <anchor-dir> --pubkey <hex>
 #    verified | verified_to_anchor (with the unanchored tail
 #    stated numerically) | unanchored | failed naming the
 #    first divergent checkpoint — never a bare boolean
@@ -53,10 +56,13 @@ When the record must travel with parts redacted, use
 sealed exports, not edits:
 
 ```
-python3 tools/jqseal.py seal --log <log> --classes <classes>
+python3 tools/jqseal.py seal <log> --out <sealed-log> --field producer
+python3 tools/jqanchor.py anchor <sealed-log> --label sealed --checkpoints <anchor-dir>
+python3 tools/jqseal.py export <sealed-log> --out <export.json>
+python3 tools/jqseal.py verify <export.json> --checkpoints <anchor-dir> --pubkey <hex>
 #    redacts under commitments committed in the log BEFORE
 #    export; the anchored original is never altered; the
-#    export names the classes sealed and still verifies
+#    export names what was sealed and still verifies
 ```
 
 A tamper with a sealed field is detected by verification.

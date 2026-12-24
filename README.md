@@ -4,6 +4,8 @@ A supervised runtime where untrusted producers submit proposals, a small auditab
 
 Jacquard serves small teams and solo operators who run software agents — coding agents, job queues, automations — and need those agents' actions governed by a record they can defend: what was proposed, what was decided, by which policy, and why.
 
+**In this repository:** code that runs (the Python kernel, tools and adapters; partial TypeScript and Rust ports), the specification with golden vectors, and the development record in `docs/`. "In production" below refers to the author's own machines and rests on the records in `docs/`; a clone cannot check it.
+
 ## What you can govern
 
 - **Coding agents working in your repos** → the seat
@@ -39,7 +41,7 @@ Producers (people, language models, programs, sensors) differ enormously in cost
 - **Behaviour is extended by definition.** New behaviour enters as dictionary definitions composed from a fixed set of 26 primitives. A definition's effects are computed from its parts, not declared, so a definition cannot hide what it does. Learned behaviours (standing rules) are deployed through evaluation, shadow running, and staged activation, and can be revoked.
 - **Everything replays.** Committed state is a fold of the log; any decision can be re-derived and checked.
 
-Measured against incumbent practice on real workloads (full records in `docs/proof-run-2026-11-02.md`, `docs/proof-run-2-2026-11-02.md` and `docs/shadow-trial-2026-11-02.md`): in a shadow trial over a real booking board the kernel's decisions agreed with the incumbent process 88% of the time, with every disagreement classified; in governed coding-agent work, operator attention fell from ≈70 minutes per 100 governed actions under the host's native per-action permission flow to ≈11 in batched passes, and to ≈3 at the margin once learned standing rules were active — and the workload's one dangerous action was denied in batch review after the incumbent flow had waved it through.
+Measured against incumbent practice on real workloads (full records in `docs/proof-run-2026-11-02.md`, `docs/proof-run-2-2026-11-02.md` and `docs/shadow-trial-2026-11-02.md`): in a shadow trial over a real booking board the kernel's decisions agreed with the incumbent process 88% of the time, with every disagreement classified; in governed coding-agent work, operator attention fell from ≈70 minutes per 100 governed actions under the host's native per-action permission flow (an upper bound, with prompts answered by polling; ≈21–33 for an operator sitting at the prompt) to ≈11 in batched passes, and to ≈3 at the margin once learned standing rules were active — and the workload's one dangerous action was denied in batch review after the incumbent flow had waved it through.
 
 ## Install
 
@@ -50,7 +52,7 @@ git clone https://github.com/SuperInstance/jacquard
 cd jacquard
 ```
 
-Requirements: Python 3.11+ and git. The kernel and all operator tools are standard-library only (one exception: the anchoring tooling uses the `cryptography` package for Ed25519, and `import jacquard` never pulls it in). The test suite additionally needs `pytest`. Node is needed only for the optional TypeScript conformance suite; Rust only for that port.
+Requirements: Python 3.11+ and git. The kernel and all operator tools are standard-library only (one exception: the anchoring tooling uses the `cryptography` package for Ed25519, and `import jacquard` never pulls it in). The test suite additionally needs `pytest` and `cryptography`. Node is needed only for the optional TypeScript conformance suite; Rust only for that port.
 
 `docs/QUICKSTART.md` takes you from the clone to your first governed action in about a minute. Concepts in meeting order: `docs/ONBOARDING.md`. Platform support and per-device notes: `docs/DEVICES.md`.
 
@@ -202,7 +204,7 @@ Jacquard runs in production on the following platforms. The full per-device reco
 | Jetson Orin Nano Super (aarch64) | Coding-agent seat supervision (ZCode adapter) | In production, with the tegra platform limitation below |
 | Laptop (single-user, no server) | Solo automations, batched approvals | Prepared — not yet deployed |
 
-Verification state: Python suite **370 passed, 7 skipped** on the reference platforms (Linux x86_64 and WSL2); TypeScript conformance **14 PASS, 0 SKIP, 0 FAIL**; Rust conformance **14 PASS, 0 SKIP, 0 FAIL**; the three implementations produce byte-identical logs and verdicts on the shared cross-drill, and identical shape signatures on the real corpora. Test counts are platform-dependent (see `docs/DEVICES.md`). The specification is version 0.7 (`spec/SPEC.md`).
+Verification state: Python suite **370 passed, 7 skipped** on the reference platforms (Linux x86_64 and WSL2); TypeScript conformance **14 PASS, 0 SKIP, 0 FAIL**; Rust conformance **14 PASS, 0 SKIP, 0 FAIL**; the three implementations produce byte-identical logs and verdicts on the shared cross-drill, and identical shape signatures on the real corpora. Test counts are platform-dependent (see `docs/DEVICES.md`): three probes read the fleet's `agent-inbox` corpus and skip without it, so a clone elsewhere shows 367 passed, 10 skipped. The specification is version 0.7 (`spec/SPEC.md`).
 
 ## Known limitations
 
@@ -237,6 +239,7 @@ Stated plainly, as they stand:
 ## Running the tests
 
 ```
+pip install pytest cryptography
 python3 -m pytest -q
 ```
 

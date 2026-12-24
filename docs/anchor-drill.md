@@ -47,22 +47,27 @@ anchor tooling's only non-standard-library dependency (spec
 The facts this drill verifies against (all public, all in the
 anchor repo):
 
-- Operator public key (hex, also in `jacquard-anchors/pubkey.txt`
-  and its README):
+- The operator's public keys (hex, also in `jacquard-anchors/keys.json`
+  and its README): the original key
   `1aa240acef0058b732e6093e3728e65a6d95a4178f77664ea92772bfb3072be5`
-  In a real dispute you would confirm this hex with the operator
-  through a second channel before relying on it (spec 15.3). For
-  this drill, the value above is the pinned key.
+  (retired 2026-11-02, signed seq 0 and 1 of this log) and its successor
+  `ce805efd20de4b8a6f7bee1544c8db1173678cfbe19a3f9814315b48845f5072`
+  (in `pubkey.txt`, signs from seq 2). In a real dispute you would
+  confirm these with the operator through a second channel before relying
+  on them (spec 15.3). For this drill, the registry `keys.json` is the
+  pinned schedule.
 - The presented log's identity (`log_id` = its genesis entry's
   hash, spec 15.2):
   `5f4bf2b400dc3de3c6b4798028592650ca606facabf5c7a43e68ecd90db1814e`
-- Two checkpoints exist for it, committed one per commit:
+- Three checkpoints exist for it, committed one per commit:
   - seq 0 — `log_length` 250, `head_hash`
     `9a3f33a27ecb5c2e77b59131672675379816a92a6221b5d1d8e821be808bb076`,
     anchor-repo commit `1f1309b7b85441747e49203b13baabfd9d5c71b6`;
   - seq 1 — `log_length` 507, `head_hash`
     `1e02bd867b777e165189d1adc0cc3a21227400ca2ee916003d38ce630740c8d5`,
-    anchor-repo commit `89a6de3e12541be7dae2b1219ccc442cca35c79f`.
+    anchor-repo commit `89a6de3e12541be7dae2b1219ccc442cca35c79f`;
+  - seq 2 — the same length and head as seq 1, signed by the successor
+    key, anchor-repo commit `34f1c24`.
 
 ## 1. Look at the witness history
 
@@ -72,15 +77,14 @@ cat ../jacquard-anchors/checkpoints/5f4bf2b400dc3de3c6b4798028592650ca606facabf5
 git -C ../jacquard-anchors log --oneline
 ```
 
-Success looks like: exactly two files, `000000.json` and
-`000001.json`. The file you printed is one line of canonical
+Success looks like: the files `000000.json`, `000001.json` and
+`000002.json`. The file you printed is one line of canonical
 JSON: a `body` (with the seq-0 values above and
-`"prev_checkpoint": null`), a `pubkey` equal to the pinned key,
-and a `sig`. The git log shows three commits — the repo opening
-(README + `pubkey.txt`), then one commit per checkpoint, each
-adding exactly one file. Any other shape (rewritten history,
-extra files in a checkpoint commit) is a deviation to weigh, per
-the anchor repo's README.
+`"prev_checkpoint": null`), a `pubkey` equal to the original key,
+and a `sig`. In the git log each `anchor ...` commit adds exactly one
+checkpoint file; the other commits touch only `README.md`, `pubkey.txt`
+and `keys.json`. Any other shape (rewritten history, extra files in a
+checkpoint commit) is a deviation to weigh, per the anchor repo's README.
 
 Optional spot check, no tooling: the checkpoint's claim is that
 entry 250 of the log (line 250 of the file; entries are 1-per-line
@@ -97,7 +101,7 @@ must print the seq-0 `head_hash` above.
 ```
 python3 tools/jqanchor.py verify docs/proof-run-2/kernel.jsonl \
     --checkpoints ../jacquard-anchors \
-    --pubkey 1aa240acef0058b732e6093e3728e65a6d95a4178f77664ea92772bfb3072be5
+    --keys ../jacquard-anchors
 echo "exit=$?"
 ```
 
@@ -106,8 +110,8 @@ eight fields: `"outcome": "verified"`,
 `"log_id": "5f4bf2b400dc3de3c6b4798028592650ca606facabf5c7a43e68ecd90db1814e"`,
 `"log_length": 507`,
 `"anchored_length": 507`, `"unanchored_tail": 0`,
-`"checkpoints_checked": 2`, `"internal_chain_ok": true`,
-`"failure": null`. This is spec 15.5's VERIFIED: both published
+`"checkpoints_checked": 3`, `"internal_chain_ok": true`,
+`"failure": null`. This is spec 15.5's VERIFIED: all three published
 checkpoints' signatures verify, the checkpoint chain recomputes,
 and the presented log's heads at lengths 250 and 507 match.
 
@@ -137,7 +141,7 @@ Now anchor verification:
 ```
 python3 tools/jqanchor.py verify tests/data/forged/proof-run-2-forged.jsonl \
     --checkpoints ../jacquard-anchors \
-    --pubkey 1aa240acef0058b732e6093e3728e65a6d95a4178f77664ea92772bfb3072be5
+    --keys ../jacquard-anchors
 echo "exit=$?"
 ```
 
@@ -165,7 +169,7 @@ cp ../jacquard-anchors/checkpoints/5f4bf2b400dc3de3c6b4798028592650ca606facabf5c
    /tmp/tail-check/5f4bf2b400dc3de3c6b4798028592650ca606facabf5c7a43e68ecd90db1814e/
 python3 tools/jqanchor.py verify docs/proof-run-2/kernel.jsonl \
     --checkpoints /tmp/tail-check \
-    --pubkey 1aa240acef0058b732e6093e3728e65a6d95a4178f77664ea92772bfb3072be5
+    --keys ../jacquard-anchors
 echo "exit=$?"
 ```
 
@@ -189,7 +193,7 @@ same prefix, longer log — and is not a forgery.)
 head -n 300 docs/proof-run-2/kernel.jsonl > /tmp/truncated.jsonl
 python3 tools/jqanchor.py verify /tmp/truncated.jsonl \
     --checkpoints ../jacquard-anchors \
-    --pubkey 1aa240acef0058b732e6093e3728e65a6d95a4178f77664ea92772bfb3072be5
+    --keys ../jacquard-anchors
 echo "exit=$?"
 ```
 
@@ -204,7 +208,7 @@ which section 15.5 makes a failure, never a "tail".
 ```
 python3 tools/jqanchor.py verify docs/proof-run/kernel.jsonl \
     --checkpoints ../jacquard-anchors \
-    --pubkey 1aa240acef0058b732e6093e3728e65a6d95a4178f77664ea92772bfb3072be5
+    --pubkey ce805efd20de4b8a6f7bee1544c8db1173678cfbe19a3f9814315b48845f5072
 echo "exit=$?"
 ```
 
@@ -231,10 +235,12 @@ history, not an accusation against the log.
   searches recursively for `*.json` checkpoint envelopes. If it
   finds files that are not checkpoint envelopes, verification
   fails at the history stage rather than ignoring them.
-- The `--pubkey` argument is the trust decision. The `pubkey`
+- The `--keys` (or `--pubkey`) argument is the trust decision. The `pubkey`
   inside each checkpoint envelope is checked *against* it; an
   envelope carrying a different key fails history authentication.
-  Never copy the key out of the presented log's own materials.
+  Never copy a key out of the presented log's own materials. A single
+  `--pubkey` cannot verify this log's whole history, because the key
+  was rotated.
 - Verification never modifies the presented log or the checkpoint
   history. Anchoring (the write side) is a different verb
   (`jqanchor.py anchor`) and requires the operator's private key;
